@@ -2,7 +2,7 @@ import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from models import db
+from models import db, cache, mail
 from config import Config
 
 jwt = JWTManager()
@@ -16,6 +16,8 @@ def create_app(config_class=Config):
     
     # Initialize DB & JWT
     db.init_app(app)
+    cache.init_app(app)
+    mail.init_app(app)
     jwt.init_app(app)
     
     # Register blueprints

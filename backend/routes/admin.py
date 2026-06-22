@@ -21,9 +21,15 @@ def admin_required():
 @admin_bp.route('/dashboard', methods=['GET'])
 @jwt_required()
 @admin_required()
-@cache.cached(timeout=60, key_prefix='admin_dashboard_stats')
 def dashboard_stats():
     try:
+        cache_key = 'admin_dashboard_stats'
+        cached_data = cache.get(cache_key)
+        if cached_data:
+            response = jsonify(cached_data)
+            response.headers['X-Cache-Hit'] = 'True'
+            return response, 200
+
         total_students = Student.query.count()
         total_companies = Company.query.count()
         total_drives = PlacementDrive.query.count()
@@ -34,7 +40,7 @@ def dashboard_stats():
         active_drives = PlacementDrive.query.filter_by(status='Active').count()
         total_placements = Placement.query.count()
 
-        response = jsonify({
+        data = {
             "total_students": total_students,
             "total_companies": total_companies,
             "total_drives": total_drives,
@@ -43,9 +49,11 @@ def dashboard_stats():
             "pending_drives": pending_drives,
             "active_drives": active_drives,
             "total_placements": total_placements
-        })
-        
-        # Add cache headers
+        }
+
+        cache.set(cache_key, data, timeout=60)
+
+        response = jsonify(data)
         response.headers['X-Cache-Hit'] = 'False'
         return response, 200
     except Exception as e:
@@ -58,6 +66,13 @@ def get_companies():
     try:
         q = request.args.get('q', '')
         status = request.args.get('status', '')
+
+        cache_key = f"admin_companies_{q}_{status}"
+        cached_data = cache.get(cache_key)
+        if cached_data:
+            response = jsonify(cached_data)
+            response.headers['X-Cache-Hit'] = 'True'
+            return response, 200
 
         query = Company.query.join(User, Company.user_id == User.id)
 
@@ -92,7 +107,11 @@ def get_companies():
                 "username": c.user.username if c.user else None
             })
 
-        return jsonify(result), 200
+        cache.set(cache_key, result, timeout=120)
+
+        response = jsonify(result)
+        response.headers['X-Cache-Hit'] = 'False'
+        return response, 200
     except Exception as e:
         return jsonify({"error": "Internal Server Error", "message": str(e)}), 500
 
@@ -190,6 +209,13 @@ def get_students():
         q = request.args.get('q', '')
         branch = request.args.get('branch', '')
 
+        cache_key = f"admin_students_{q}_{branch}"
+        cached_data = cache.get(cache_key)
+        if cached_data:
+            response = jsonify(cached_data)
+            response.headers['X-Cache-Hit'] = 'True'
+            return response, 200
+
         query = Student.query.join(User, Student.user_id == User.id)
 
         if q:
@@ -223,7 +249,11 @@ def get_students():
                 "email": s.user.email if s.user else None
             })
 
-        return jsonify(result), 200
+        cache.set(cache_key, result, timeout=180)
+
+        response = jsonify(result)
+        response.headers['X-Cache-Hit'] = 'False'
+        return response, 200
     except Exception as e:
         return jsonify({"error": "Internal Server Error", "message": str(e)}), 500
 

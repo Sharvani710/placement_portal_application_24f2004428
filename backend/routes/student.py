@@ -217,9 +217,6 @@ def update_profile():
 @student_required()
 def get_drives():
     try:
-        # Caching logic
-        # For query params, caching key can be dynamic or fallback
-        # Let's read cache first for simple case
         q = request.args.get('q', '')
         branch = request.args.get('branch', '')
         min_salary = request.args.get('min_salary', '')
@@ -227,6 +224,13 @@ def get_drives():
 
         user_id = get_jwt_identity()
         student = Student.query.filter_by(user_id=int(user_id)).first()
+
+        cache_key = f"student_drives_{student.id}_{q}_{branch}_{min_salary}_{max_cgpa}"
+        cached_data = cache.get(cache_key)
+        if cached_data:
+            response = jsonify(cached_data)
+            response.headers['X-Cache-Hit'] = 'True'
+            return response, 200
 
         # Fetch active drives
         query = PlacementDrive.query.join(Company, PlacementDrive.company_id == Company.id).filter(PlacementDrive.status == 'Active')
@@ -285,7 +289,11 @@ def get_drives():
                 "is_eligible": is_eligible
             })
 
-        return jsonify(result), 200
+        cache.set(cache_key, result, timeout=60)
+
+        response = jsonify(result)
+        response.headers['X-Cache-Hit'] = 'False'
+        return response, 200
     except Exception as e:
         return jsonify({"error": "Internal Server Error", "message": str(e)}), 500
 
