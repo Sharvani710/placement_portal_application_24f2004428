@@ -1,0 +1,11 @@
+Flask
+Flask-SQLAlchemy
+Flask-JWT-Extended
+Flask-Mail
+Flask-CORS
+Flask-Caching
+celery
+redis
+Werkzeug
+python-dotenv
+reportlab
