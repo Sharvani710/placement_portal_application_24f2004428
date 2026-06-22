@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
 from models import db, cache, User, Company, Student, PlacementDrive, Application, Placement
 from functools import wraps
+from datetime import datetime
 
 admin_bp = Blueprint('admin', __name__)
 
@@ -405,3 +406,90 @@ def get_applications():
         return jsonify(result), 200
     except Exception as e:
         return jsonify({"error": "Internal Server Error", "message": str(e)}), 500
+
+@admin_bp.route('/history', methods=['GET'])
+@jwt_required()
+@admin_required()
+def get_history():
+    try:
+        company_id = request.args.get('company_id')
+        student_id = request.args.get('student_id')
+        start_date_str = request.args.get('start_date')
+        end_date_str = request.args.get('end_date')
+
+        # Applications query
+        app_query = Application.query
+        if company_id:
+            app_query = app_query.join(PlacementDrive).filter(PlacementDrive.company_id == int(company_id))
+        if student_id:
+            app_query = app_query.filter(Application.student_id == int(student_id))
+        if start_date_str:
+            try:
+                start_date = datetime.fromisoformat(start_date_str)
+                app_query = app_query.filter(Application.application_date >= start_date)
+            except ValueError:
+                pass
+        if end_date_str:
+            try:
+                end_date = datetime.fromisoformat(end_date_str)
+                app_query = app_query.filter(Application.application_date <= end_date)
+            except ValueError:
+                pass
+
+        applications = app_query.all()
+        app_list = []
+        for app in applications:
+            app_list.append({
+                "id": app.id,
+                "student_name": app.student.full_name if app.student else None,
+                "student_roll": app.student.roll_number if app.student else None,
+                "company_name": app.drive.company.company_name if app.drive and app.drive.company else None,
+                "drive_title": app.drive.job_title if app.drive else None,
+                "application_date": app.application_date.isoformat() if app.application_date else None,
+                "status": app.status,
+                "feedback": app.feedback,
+                "interview_date": app.interview_date.isoformat() if app.interview_date else None
+            })
+
+        # Placements query
+        place_query = Placement.query
+        if company_id:
+            place_query = place_query.filter_by(company_id=int(company_id))
+        if student_id:
+            place_query = place_query.filter_by(student_id=int(student_id))
+        if start_date_str:
+            try:
+                start_date = datetime.fromisoformat(start_date_str)
+                place_query = place_query.filter(Placement.created_at >= start_date)
+            except ValueError:
+                pass
+        if end_date_str:
+            try:
+                end_date = datetime.fromisoformat(end_date_str)
+                place_query = place_query.filter(Placement.created_at <= end_date)
+            except ValueError:
+                pass
+
+        placements = place_query.all()
+        place_list = []
+        for pl in placements:
+            place_list.append({
+                "id": pl.id,
+                "student_name": pl.student_placement.full_name if pl.student_placement else None,
+                "student_roll": pl.student_placement.roll_number if pl.student_placement else None,
+                "company_name": pl.company_placement.company_name if pl.company_placement else None,
+                "job_title": pl.job_title,
+                "salary_lpa": pl.salary_lpa,
+                "joining_date": pl.joining_date.isoformat() if pl.joining_date else None,
+                "status": pl.status,
+                "created_at": pl.created_at.isoformat() if pl.created_at else None
+            })
+
+        return jsonify({
+            "applications": app_list,
+            "placements": place_list
+        }), 200
+
+    except Exception as e:
+        return jsonify({"error": "Internal Server Error", "message": str(e)}), 500
+

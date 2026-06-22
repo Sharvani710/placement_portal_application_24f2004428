@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
-from models import db, cache, User, Company, Student, PlacementDrive, Application, Placement
+from models import db, cache, User, Company, Student, PlacementDrive, Application, Placement, ApplicationStatusHistory
 from functools import wraps
 from datetime import datetime
 
@@ -393,12 +393,25 @@ def shortlist_application(id):
         if not app or app.drive.company_id != company.id:
             return jsonify({"error": "Not Found", "message": "Application not found"}), 404
 
+        if app.status != 'Applied':
+            return jsonify({"error": "Bad Request", "message": f"Cannot shortlist from status '{app.status}'. Expected 'Applied'."}), 400
+
         data = request.get_json() or {}
         interview_date_str = data.get('interview_date')
 
+        old_status = app.status
         app.status = 'Shortlisted'
         if interview_date_str:
             app.interview_date = datetime.fromisoformat(interview_date_str)
+
+        # Log status history
+        history = ApplicationStatusHistory(
+            application_id=app.id,
+            old_status=old_status,
+            new_status='Shortlisted',
+            changed_by='company'
+        )
+        db.session.add(history)
 
         db.session.commit()
         cache.delete(f'company_dash_{company.id}')
@@ -420,14 +433,27 @@ def schedule_interview(id):
         if not app or app.drive.company_id != company.id:
             return jsonify({"error": "Not Found", "message": "Application not found"}), 404
 
+        if app.status != 'Shortlisted':
+            return jsonify({"error": "Bad Request", "message": f"Cannot schedule interview from status '{app.status}'. Expected 'Shortlisted'."}), 400
+
         data = request.get_json() or {}
         interview_date_str = data.get('interview_date')
 
         if not interview_date_str:
             return jsonify({"error": "Bad Request", "message": "Interview date is required"}), 400
 
+        old_status = app.status
         app.status = 'Interview'
         app.interview_date = datetime.fromisoformat(interview_date_str)
+
+        # Log status history
+        history = ApplicationStatusHistory(
+            application_id=app.id,
+            old_status=old_status,
+            new_status='Interview',
+            changed_by='company'
+        )
+        db.session.add(history)
 
         db.session.commit()
         cache.delete(f'company_dash_{company.id}')
@@ -449,12 +475,25 @@ def select_candidate(id):
         if not app or app.drive.company_id != company.id:
             return jsonify({"error": "Not Found", "message": "Application not found"}), 404
 
+        if app.status != 'Interview':
+            return jsonify({"error": "Bad Request", "message": f"Cannot select candidate from status '{app.status}'. Expected 'Interview'."}), 400
+
         data = request.get_json() or {}
         offer_letter_url = data.get('offer_letter_url')
 
+        old_status = app.status
         app.status = 'Selected'
         if offer_letter_url:
             app.offer_letter_url = offer_letter_url
+
+        # Log status history
+        history = ApplicationStatusHistory(
+            application_id=app.id,
+            old_status=old_status,
+            new_status='Selected',
+            changed_by='company'
+        )
+        db.session.add(history)
 
         # Auto-create placement record
         placement = Placement(
@@ -489,12 +528,25 @@ def reject_application(id):
         if not app or app.drive.company_id != company.id:
             return jsonify({"error": "Not Found", "message": "Application not found"}), 404
 
+        if app.status not in ['Applied', 'Shortlisted', 'Interview']:
+            return jsonify({"error": "Bad Request", "message": f"Cannot reject application from status '{app.status}'."}), 400
+
         data = request.get_json() or {}
         feedback = data.get('feedback')
 
+        old_status = app.status
         app.status = 'Rejected'
         if feedback:
             app.feedback = feedback
+
+        # Log status history
+        history = ApplicationStatusHistory(
+            application_id=app.id,
+            old_status=old_status,
+            new_status='Rejected',
+            changed_by='company'
+        )
+        db.session.add(history)
 
         db.session.commit()
         cache.delete(f'company_dash_{company.id}')

@@ -1,8 +1,10 @@
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
+from flask_caching import Cache
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
+cache = Cache()
 
 class User(db.Model):
     __tablename__ = 'user'
@@ -131,3 +133,20 @@ class Placement(db.Model):
 
     def __repr__(self):
         return f"<Placement Student ID {self.student_id} at Company ID {self.company_id}>"
+
+class ApplicationStatusHistory(db.Model):
+    __tablename__ = 'application_status_history'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey('application.id'), nullable=False)
+    old_status = db.Column(db.String(20))
+    new_status = db.Column(db.String(20), nullable=False)
+    changed_at = db.Column(db.DateTime, default=datetime.utcnow)
+    changed_by = db.Column(db.String(20), nullable=False)  # 'admin'/'company'/'student'
+
+    # Relationship
+    application = db.relationship('Application', backref=db.backref('status_history', lazy=True, cascade='all, delete-orphan'))
+
+    def __repr__(self):
+        return f"<ApplicationStatusHistory App ID {self.application_id}: {self.old_status} -> {self.new_status}>"
+
