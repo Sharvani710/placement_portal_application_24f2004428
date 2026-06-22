@@ -2,13 +2,13 @@ import os
 from flask import Flask, jsonify
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager
-from models import db, cache, mail
+from models.models import db, cache, mail
 from config import Config
 
 jwt = JWTManager()
 
 def create_app(config_class=Config):
-    app = Flask(__name__, template_folder='../frontend', static_folder='../frontend/static')
+    app = Flask(__name__, template_folder='../frontend', static_folder='../frontend', static_url_path='/static')
     app.config.from_object(config_class)
     
     # Enable CORS for all routes and origins

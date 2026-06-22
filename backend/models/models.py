@@ -1,10 +1,12 @@
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from flask_caching import Cache
+from flask_mail import Mail
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
 cache = Cache()
+mail = Mail()
 
 class User(db.Model):
     __tablename__ = 'user'

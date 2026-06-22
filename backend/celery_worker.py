@@ -11,7 +11,15 @@ def make_celery(app):
         backend=app.config['CELERY_RESULT_BACKEND'],
         broker=app.config['CELERY_BROKER_URL']
     )
-    celery_instance.conf.update(app.config)
+    
+    # Map CELERY_ prefix keys to lowercase format without prefix for Celery 5.x
+    celery_config = {}
+    for key, value in app.config.items():
+        if key.startswith('CELERY_'):
+            celery_key = key.replace('CELERY_', '').lower()
+            celery_config[celery_key] = value
+            
+    celery_instance.conf.update(celery_config)
 
     class ContextTask(celery_instance.Task):
         def __call__(self, *args, **kwargs):

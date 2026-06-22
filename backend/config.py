@@ -1,6 +1,17 @@
 import os
 from datetime import timedelta
 
+try:
+    import redis
+    orig_pool_init = redis.ConnectionPool.__init__
+    def _new_pool_init(self, *args, **kwargs):
+        if kwargs.get('protocol') is None:
+            kwargs['protocol'] = 2
+        orig_pool_init(self, *args, **kwargs)
+    redis.ConnectionPool.__init__ = _new_pool_init
+except ImportError:
+    pass
+
 class Config:
     SECRET_KEY = 'ppa_secret_key_2025'
     SQLALCHEMY_DATABASE_URI = 'sqlite:///ppa.db'

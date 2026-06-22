@@ -1,5 +1,5 @@
 from celery_worker import celery
-from models import db, mail, Application, Student, User
+from models.models import db, mail, Application, Student, User
 from flask_mail import Message
 from flask import current_app
 import csv

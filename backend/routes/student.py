@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt, get_jwt_identity
-from models import db, cache, User, Company, Student, PlacementDrive, Application, Placement
+from models.models import db, cache, User, Company, Student, PlacementDrive, Application, Placement
 from functools import wraps
 from datetime import datetime
 

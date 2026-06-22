@@ -1,6 +1,6 @@
 import os
 from flask import Flask
-from models import db, User, Company, Student, PlacementDrive, Application, Placement
+from models.models import db, User, Company, Student, PlacementDrive, Application, Placement
 from config import Config
 
 def create_app():

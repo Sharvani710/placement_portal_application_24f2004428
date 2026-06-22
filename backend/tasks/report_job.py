@@ -1,5 +1,5 @@
 from celery_worker import celery
-from models import db, mail, Company, Student, PlacementDrive, Application, Placement
+from models.models import db, mail, Company, Student, PlacementDrive, Application, Placement
 from flask_mail import Message
 from flask import current_app
 from datetime import datetime, timedelta

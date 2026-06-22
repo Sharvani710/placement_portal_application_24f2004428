@@ -1,0 +1,311 @@
+openapi: 3.0.3
+info:
+  title: Placement Portal Application V2 (PPA-V2) API
+  description: API specifications for the IITM Placement Portal Application. The portal hosts routes for three user roles (Placement Cell Admin, Company Recruiter, and Student) and connects to background tasks (Celery) and caching layer (Redis).
+  version: 2.0.0
+servers:
+  - url: http://localhost:5000
+    description: Local Flask development server
+paths:
+  /api/auth/register:
+    post:
+      summary: Register a new user profile
+      description: Allows dynamic registration of either a Student or a Company Recruiter.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - email
+                - password
+                - confirm_password
+                - role
+                - full_name
+              properties:
+                username:
+                  type: string
+                  example: janesmith
+                email:
+                  type: string
+                  format: email
+                  example: jane@student.com
+                password:
+                  type: string
+                  format: password
+                  example: secret123
+                confirm_password:
+                  type: string
+                  format: password
+                  example: secret123
+                role:
+                  type: string
+                  enum: [student, company]
+                  example: student
+                full_name:
+                  type: string
+                  example: Jane Smith
+                company_name:
+                  type: string
+                  description: Required if role is 'company'
+                  example: Global Tech
+      responses:
+        '201':
+          description: User successfully registered
+        '400':
+          description: Validation error or passwords do not match
+        '409':
+          description: Username or Email already exists
+
+  /api/auth/login:
+    post:
+      summary: Authenticate user credentials
+      description: Returns a role-based JWT access token valid for 24 hours.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: admin
+                password:
+                  type: string
+                  example: admin123
+      responses:
+        '200':
+          description: Successful authentication
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      username:
+                        type: string
+                      role:
+                        type: string
+        '401':
+          description: Invalid username or password
+
+  /api/admin/companies:
+    get:
+      summary: List all companies
+      description: Admin endpoint to retrieve companies, support query filtering, and check approval states.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: A list of companies
+    put:
+      summary: Update company status or blacklist state
+      description: Admin endpoint to approve/reject a company registration or blacklist/unblacklist it.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                company_id:
+                  type: integer
+                action:
+                  type: string
+                  enum: [approve, reject, blacklist, unblacklist]
+      responses:
+        '200':
+          description: Action applied successfully
+
+  /api/admin/students:
+    get:
+      summary: List all students
+      description: Admin endpoint to retrieve registered students and check blacklist states.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: A list of students
+    put:
+      summary: Blacklist or unblacklist a student
+      description: Admin endpoint to restrict student profile access and prevent applications.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                student_id:
+                  type: integer
+                action:
+                  type: string
+                  enum: [blacklist, unblacklist]
+      responses:
+        '200':
+          description: Action applied successfully
+
+  /api/company/drives:
+    get:
+      summary: List placement drives created by the company
+      description: Company endpoint to view their created job openings.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: A list of company drives
+    post:
+      summary: Register a new recruitment placement drive
+      description: Company endpoint to post details of a new job opening (eligibility, salary, etc.).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - job_title
+                - job_description
+                - required_skills
+                - min_cgpa
+                - eligible_branches
+                - eligible_years
+                - salary_lpa
+                - application_deadline
+              properties:
+                job_title:
+                  type: string
+                job_description:
+                  type: string
+                required_skills:
+                  type: string
+                min_cgpa:
+                  type: number
+                eligible_branches:
+                  type: string
+                eligible_years:
+                  type: string
+                salary_lpa:
+                  type: number
+                application_deadline:
+                  type: string
+                  format: date-time
+      responses:
+        '201':
+          description: Drive successfully created
+
+  /api/company/applications:
+    get:
+      summary: List all applicants for company drives
+      description: Company endpoint to view student profiles that applied to their active drives.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: A list of applications
+    put:
+      summary: Update job application status
+      description: Company endpoint to advance students through the placement workflow (Applied -> Shortlisted -> Interview -> Selected/Rejected).
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - application_id
+                - status
+              properties:
+                application_id:
+                  type: integer
+                status:
+                  type: string
+                  enum: [Shortlisted, Interview, Selected, Rejected]
+                interview_date:
+                  type: string
+                  format: date-time
+                feedback:
+                  type: string
+      responses:
+        '200':
+          description: Status updated successfully and log entry recorded
+
+  /api/student/drives:
+    get:
+      summary: List eligible placement drives for student
+      description: Student endpoint to list active, approved drives matching branch, year, and CGPA criteria.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: A list of eligible drives
+
+  /api/student/apply:
+    post:
+      summary: Submit a job application
+      description: Student endpoint to apply to an active, approved recruitment drive.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - drive_id
+              properties:
+                drive_id:
+                  type: integer
+      responses:
+        '201':
+          description: Application successfully submitted
+        '400':
+          description: Deadline passed, student blacklisted, or requirements not met
+
+  /api/student/applications:
+    get:
+      summary: List student application history
+      description: Student endpoint to check submission outcomes and status updates.
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of submitted applications
+
+  /api/student/export:
+    post:
+      summary: Export application logs
+      description: Triggers a Celery background task to export student application history as a CSV file and email it to their email address.
+      security:
+        - BearerAuth: []
+      responses:
+        '202':
+          description: Export task accepted and queued in Celery broker
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
